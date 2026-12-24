@@ -102,16 +102,16 @@ input::placeholder,textarea::placeholder{color:var(--ink2);opacity:.8}
 .avrow .btn{min-height:44px;padding:0 16px;font-size:.9rem}
 .mypic{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:10px}
 body.chat-on{padding-bottom:84px}
-body.lights-on{padding-block:calc(8px + var(--ed)) calc(40px + var(--ed));padding-left:calc(env(safe-area-inset-left,0px) + var(--ed));padding-right:calc(env(safe-area-inset-right,0px) + var(--ed))}
+body.lights-on{padding-block:calc(8px + var(--ed)) calc(40px + var(--ed))}
 body.lights-on.chat-on{padding-bottom:calc(84px + var(--ed))}
-#chatfab{position:fixed;right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--ed,0px));bottom:calc(max(16px,env(safe-area-inset-bottom,0px)) + var(--ed,0px));z-index:20;min-height:52px;padding:0 18px;border:1.5px solid var(--ink);background:var(--accent);color:var(--accentfg);font-weight:600;border-radius:99px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#chatfab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:20;min-height:52px;padding:0 18px;border:1.5px solid var(--ink);background:var(--accent);color:var(--accentfg);font-weight:600;border-radius:99px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #chatfab b{background:var(--bad);color:#fff;font:600 .75rem var(--f-mono);min-width:22px;height:22px;border-radius:99px;display:inline-grid;place-items:center;padding:0 6px}
 #chatpanel{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:520px;margin:0 auto;height:min(72vh,520px);height:min(72dvh,520px);background:var(--card);border:1.5px solid var(--ink);border-bottom:0;border-radius:12px 12px 0 0;display:flex;flex-direction:column;box-shadow:0 -4px 24px rgba(0,0,0,.3)}
 #chatpanel.kb{border-radius:0;height:auto}
 #chatpanel.kb header{padding:2px 14px}
 #chatpanel.kb header button{min-height:32px}
 #chatpanel.kb #chatform{padding-top:6px;padding-bottom:6px}
-#chatpeek{position:fixed;right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--ed,0px));bottom:calc(max(16px,env(safe-area-inset-bottom,0px)) + 62px + var(--ed,0px));z-index:20;max-width:min(78vw,340px);text-align:left;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25);animation:peekin .2s ease-out}
+#chatpeek{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(max(16px,env(safe-area-inset-bottom,0px)) + 62px);z-index:20;max-width:min(78vw,340px);text-align:left;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25);animation:peekin .2s ease-out}
 #chatpeek .who{display:block;font:500 .75rem var(--f-mono);color:var(--ink2)}
 #chatpeek .txt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 @keyframes peekin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -152,8 +152,11 @@ body.lights-on.chat-on{padding-bottom:calc(84px + var(--ed))}
 #app.shake{animation:nudge .55s ease-in-out}
 @keyframes nudge{0%,100%{transform:none}12%{transform:translateX(-6px)}28%{transform:translateX(6px)}44%{transform:translateX(-5px)}60%{transform:translateX(5px)}76%{transform:translateX(-3px)}90%{transform:translateX(2px)}}
 @media (prefers-reduced-motion:reduce){#app.shake{animation:none}}
-/* Holiday lights: a fixed layer inside the safe area. Taps pass straight through it. */
+/* Holiday lights: two strings, one fixed to the top edge and one to the bottom edge, under the chat button. Taps pass straight through. */
 #lights{position:fixed;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);z-index:10;pointer-events:none;overflow:hidden}
+#lights .lst{position:absolute;left:0;right:0}
+#lights .lst.t{top:0}
+#lights .lst.b{bottom:0}
 #lights svg{position:absolute;left:0;top:0}
 #lights path{fill:none;stroke:var(--wire);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .lb{position:absolute;width:0;height:0;transform-origin:0 0;font-size:7px}
@@ -1983,63 +1986,58 @@ function makeSocketRoom(){
 }
 
 /* ---------- Holiday lights ---------- */
-/* Medium twinkling bulbs hang from a curly green wire that runs around the edge of the screen.
-   The layer is decoration only. It reserves a margin (--ed) so no text or button sits under a bulb. */
+/* Medium twinkling bulbs hang from a curly green wire along the top and bottom edges of the screen.
+   Each string is pinned to its own edge, so the lights stay put when the address bar slides away.
+   The layer is decoration only. It reserves a margin (--ed) above and below the page, and the chat button floats over it. */
 (function(){
   const box=document.getElementById("lights");if(!box)return;
   const COLORS=["#ff3b30","#ffb300","#2fd35a","#2e8bff","#d34bff"];
-  const F=7,INSET=12,SAG=8,DEPTH=Math.round(INSET+SAG+3.9*F),NS="http://www.w3.org/2000/svg";
+  const F=7,INSET=12,SAG=8,DEPTH=Math.round(INSET+SAG+3.9*F),STRIP=DEPTH+4,NS="http://www.w3.org/2000/svg";
   const CURL_A=3.2,CURL_B=5.2;       /* the wire advances CURL_A px per turn and loops with radius CURL_B */
-  let lastW=0,lastH=0,timer=null;
+  let lastW=0,timer=null,n=0;
   const rnd=i=>((i*7919+13)%997)/997;
-  const typing=()=>{const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);};
-  function build(){
-    const W=box.clientWidth,H=box.clientHeight;
-    if(!W||!H)return;
-    lastW=W;lastH=H;
-    box.textContent="";
-    const gap=F*2.2*2.1,K=DEPTH,DS=CURL_A*0.35;
-    const c=[[INSET,INSET],[W-INSET,INSET],[W-INSET,H-INSET],[INSET,H-INSET]];
-    const nrm=[[0,1],[-1,0],[0,-1],[1,0]],ang=[0,90,180,-90];
-    let d="",n=0;const bulbs=document.createDocumentFragment();
-    for(let e=0;e<4;e++){
-      const s=c[e],t=c[(e+1)%4],dx=t[0]-s[0],dy=t[1]-s[1],L=Math.hypot(dx,dy);
-      if(L<2*K+gap/2)continue;
-      const ux=dx/L,uy=dy/L,nx=nrm[e][0],ny=nrm[e][1];
-      const segs=Math.max(1,Math.round((L-2*K)/gap)),step=(L-2*K)/segs;
-      /* how far the wire sags toward the middle of the screen at distance u along this edge */
-      const sag=u=>{if(u<=K||u>=L-K)return 0;const r=((u-K)%step)/step;return 4*SAG*r*(1-r);};
-      for(let u=0;;u=Math.min(L,u+DS)){
-        const th=u/CURL_A,env=Math.min(1,u/24,(L-u)/24);
-        const along=u-CURL_B*env*Math.sin(th),side=sag(u)+CURL_B*env*Math.cos(th);
-        d+=(d?" L":"M")+(s[0]+ux*along+nx*side).toFixed(1)+" "+(s[1]+uy*along+ny*side).toFixed(1);
-        if(u>=L)break;
-      }
-      for(let i=0;i<segs;i++){
-        const u=K+(i+.5)*step,x=s[0]+ux*u+nx*SAG,y=s[1]+uy*u+ny*SAG;
-        const b=document.createElement("div");b.className="lb";
-        b.style.cssText="left:"+x.toFixed(1)+"px;top:"+y.toFixed(1)+"px;transform:rotate("+ang[e]+"deg);--c:"+COLORS[n%COLORS.length]+";--d:"+(-rnd(n)*3).toFixed(2)+"s;--t:"+(1.8+rnd(n+5)*1.6).toFixed(2)+"s";
-        b.innerHTML='<i class="lk"></i><i class="lg"></i>';
-        bulbs.appendChild(b);n++;
-      }
+  function strip(W,top){
+    const st=document.createElement("div");st.className="lst "+(top?"t":"b");st.style.height=STRIP+"px";
+    const y0=top?INSET:STRIP-INSET,dir=top?1:-1;      /* dir points toward the middle of the screen */
+    const gap=F*2.2*2.1,K=22,DS=CURL_A*0.35;
+    const segs=Math.max(1,Math.round((W-2*K)/gap)),step=(W-2*K)/segs;
+    /* how far the wire sags toward the middle of the screen at distance u along the string */
+    const sag=u=>{if(u<=K||u>=W-K)return 0;const r=((u-K)%step)/step;return 4*SAG*r*(1-r);};
+    let d="";
+    for(let u=0;;u=Math.min(W,u+DS)){
+      const th=u/CURL_A,env=Math.min(1,u/24,(W-u)/24);
+      const x=u-CURL_B*env*Math.sin(th),y=y0+dir*(sag(u)+CURL_B*env*Math.cos(th));
+      d+=(d?" L":"M")+x.toFixed(1)+" "+y.toFixed(1);
+      if(u>=W)break;
     }
     const svg=document.createElementNS(NS,"svg"),p=document.createElementNS(NS,"path");
-    svg.setAttribute("width",W);svg.setAttribute("height",H);svg.setAttribute("viewBox","0 0 "+W+" "+H);
-    p.setAttribute("d",d+" Z");svg.appendChild(p);box.appendChild(svg);box.appendChild(bulbs);
+    svg.setAttribute("width",W);svg.setAttribute("height",STRIP);svg.setAttribute("viewBox","0 0 "+W+" "+STRIP);
+    p.setAttribute("d",d);svg.appendChild(p);st.appendChild(svg);
+    for(let i=0;i<segs;i++){
+      const x=K+(i+.5)*step,y=y0+dir*SAG;
+      const b=document.createElement("div");b.className="lb";
+      b.style.cssText="left:"+x.toFixed(1)+"px;top:"+y.toFixed(1)+"px;transform:rotate("+(top?0:180)+"deg);--c:"+COLORS[n%COLORS.length]+";--d:"+(-rnd(n)*3).toFixed(2)+"s;--t:"+(1.8+rnd(n+5)*1.6).toFixed(2)+"s";
+      b.innerHTML='<i class="lk"></i><i class="lg"></i>';
+      st.appendChild(b);n++;
+    }
+    return st;
+  }
+  function build(){
+    const W=box.clientWidth;
+    if(!W)return;
+    lastW=W;n=0;
+    box.textContent="";
+    box.appendChild(strip(W,true));box.appendChild(strip(W,false));
     document.documentElement.style.setProperty("--ed",(DEPTH+8)+"px");
     document.body.classList.add("lights-on");
   }
+  /* Only a change of width (turning the phone) needs a rebuild. Height changes from the address bar or keyboard do not. */
   function later(){
     clearTimeout(timer);
-    timer=setTimeout(()=>{
-      const W=box.clientWidth,H=box.clientHeight;
-      if(W===lastW&&H===lastH)return;
-      if(typing()&&W===lastW)return;        /* an on-screen keyboard shrinks the height: leave the lights alone */
-      build();
-    },200);
+    timer=setTimeout(()=>{if(box.clientWidth!==lastW)build();},200);
   }
   build();
-  window.addEventListener("load",()=>{if(box.clientWidth!==lastW||box.clientHeight!==lastH)build();});
+  window.addEventListener("load",()=>{if(box.clientWidth!==lastW)build();});
   if(window.ResizeObserver)new ResizeObserver(later).observe(box);else window.addEventListener("resize",later);
   window.__lights=build;
 })();
