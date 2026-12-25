@@ -102,8 +102,11 @@ input::placeholder,textarea::placeholder{color:var(--ink2);opacity:.8}
 .avrow .btn{min-height:44px;padding:0 16px;font-size:.9rem}
 .mypic{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:10px}
 body.chat-on{padding-bottom:84px}
-body.lights-on{padding-block:calc(8px + var(--ed)) calc(40px + var(--ed))}
-body.lights-on.chat-on{padding-bottom:calc(84px + var(--ed))}
+/* With the lights on, the page itself never scrolls. The game scrolls in the space between the two light strings,
+   so the phone's address bar stays put (the lights never shift) and nothing slides under the bulbs. */
+html.lights-on,html.lights-on body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.lights-on body{padding:0}
+html.lights-on #scroll{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + var(--ed));bottom:calc(env(safe-area-inset-bottom,0px) + var(--ed));overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
 #chatfab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:20;min-height:52px;padding:0 18px;border:1.5px solid var(--ink);background:var(--accent);color:var(--accentfg);font-weight:600;border-radius:99px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #chatfab b{background:var(--bad);color:#fff;font:600 .75rem var(--f-mono);min-width:22px;height:22px;border-radius:99px;display:inline-grid;place-items:center;padding:0 6px}
 #chatpanel{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:520px;margin:0 auto;height:min(72vh,520px);height:min(72dvh,520px);background:var(--card);border:1.5px solid var(--ink);border-bottom:0;border-radius:12px 12px 0 0;display:flex;flex-direction:column;box-shadow:0 -4px 24px rgba(0,0,0,.3)}
@@ -152,11 +155,14 @@ body.lights-on.chat-on{padding-bottom:calc(84px + var(--ed))}
 #app.shake{animation:nudge .55s ease-in-out}
 @keyframes nudge{0%,100%{transform:none}12%{transform:translateX(-6px)}28%{transform:translateX(6px)}44%{transform:translateX(-5px)}60%{transform:translateX(5px)}76%{transform:translateX(-3px)}90%{transform:translateX(2px)}}
 @media (prefers-reduced-motion:reduce){#app.shake{animation:none}}
-/* Holiday lights: two strings, one fixed to the top edge and one to the bottom edge, under the chat button. Taps pass straight through. */
-#lights{position:fixed;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);z-index:10;pointer-events:none;overflow:hidden}
-#lights .lst{position:absolute;left:0;right:0}
-#lights .lst.t{top:0}
-#lights .lst.b{bottom:0}
+/* Holiday lights: two strings on solid bands, one fixed to the top edge and one to the bottom edge, under the chat button. Taps pass straight through. */
+#lights{position:fixed;inset:0;z-index:10;pointer-events:none;overflow:hidden}
+#lights .lst{position:absolute;left:0;right:0;background:var(--paper)}
+#lights .lst.t{top:0;height:calc(var(--ed,55px) + env(safe-area-inset-top,0px))}
+#lights .lst.b{bottom:0;height:calc(var(--ed,55px) + env(safe-area-inset-bottom,0px))}
+#lights .lin{position:absolute;left:0;right:0}
+#lights .lst.t .lin{top:env(safe-area-inset-top,0px)}
+#lights .lst.b .lin{bottom:env(safe-area-inset-bottom,0px)}
 #lights svg{position:absolute;left:0;top:0}
 #lights path{fill:none;stroke:var(--wire);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .lb{position:absolute;width:0;height:0;transform-origin:0 0;font-size:7px}
@@ -232,7 +238,7 @@ body.lights-on.chat-on{padding-bottom:calc(84px + var(--ed))}
   </section>
 </div>
 <div id="lights" aria-hidden="true"></div>
-<div id="app"><p style="font:16px/1.5 system-ui,sans-serif;padding:24px 0;color:#4A5163">Loading the game&hellip;</p></div>
+<div id="scroll"><div id="app"><p style="font:16px/1.5 system-ui,sans-serif;padding:24px 0;color:#4A5163">Loading the game&hellip;</p></div></div>
 <noscript><p style="font:16px/1.5 system-ui,sans-serif;padding:16px">This game needs JavaScript turned on in your browser.</p></noscript>
 <script>
 /* If the game script fails or never starts, say so on screen instead of leaving a blank page. */
@@ -1769,10 +1775,11 @@ function render(){
   const html=shell(inner,true);
   if(same&&html===lastHtml)return;
   armed="";
-  const y=same?window.scrollY:0;
+  const sc=document.documentElement.classList.contains("lights-on")?$("#scroll"):null;
+  const y=same?(sc?sc.scrollTop:window.scrollY):0;
   app.dataset.anim=same?"0":"1";
   app.innerHTML=html;
-  if(same)window.scrollTo(0,y);
+  if(same){if(sc)sc.scrollTop=y;else window.scrollTo(0,y);}
   lastHtml=html;
   lastKey=key;
   const ta=$("#def");
@@ -1987,8 +1994,8 @@ function makeSocketRoom(){
 
 /* ---------- Holiday lights ---------- */
 /* Medium twinkling bulbs hang from a curly green wire along the top and bottom edges of the screen.
-   Each string is pinned to its own edge, so the lights stay put when the address bar slides away.
-   The layer is decoration only. It reserves a margin (--ed) above and below the page, and the chat button floats over it. */
+   Each string sits on a solid band pinned to its own edge, and the game scrolls between the two bands, so the lights never move.
+   The layer is decoration only. The chat button floats over it. */
 (function(){
   const box=document.getElementById("lights");if(!box)return;
   const COLORS=["#ff3b30","#ffb300","#2fd35a","#2e8bff","#d34bff"];
@@ -1997,7 +2004,8 @@ function makeSocketRoom(){
   let lastW=0,timer=null,n=0;
   const rnd=i=>((i*7919+13)%997)/997;
   function strip(W,top){
-    const st=document.createElement("div");st.className="lst "+(top?"t":"b");st.style.height=STRIP+"px";
+    const band=document.createElement("div");band.className="lst "+(top?"t":"b");
+    const st=document.createElement("div");st.className="lin";st.style.height=STRIP+"px";band.appendChild(st);
     const y0=top?INSET:STRIP-INSET,dir=top?1:-1;      /* dir points toward the middle of the screen */
     const gap=F*2.2*2.1,K=22,DS=CURL_A*0.35;
     const segs=Math.max(1,Math.round((W-2*K)/gap)),step=(W-2*K)/segs;
@@ -2020,7 +2028,7 @@ function makeSocketRoom(){
       b.innerHTML='<i class="lk"></i><i class="lg"></i>';
       st.appendChild(b);n++;
     }
-    return st;
+    return band;
   }
   function build(){
     const W=box.clientWidth;
@@ -2029,9 +2037,26 @@ function makeSocketRoom(){
     box.textContent="";
     box.appendChild(strip(W,true));box.appendChild(strip(W,false));
     document.documentElement.style.setProperty("--ed",(DEPTH+8)+"px");
+    document.documentElement.classList.add("lights-on");
     document.body.classList.add("lights-on");
+    fit();
   }
-  /* Only a change of width (turning the phone) needs a rebuild. Height changes from the address bar or keyboard do not. */
+  /* The on-screen keyboard covers the bottom of the screen. Fit the scrolling area above it and bring the box being typed in into view. */
+  let kbOn=false;
+  function fit(){
+    const sc=document.getElementById("scroll"),vv=window.visualViewport;
+    if(!sc||!vv)return;
+    const covered=window.innerHeight-vv.height-vv.offsetTop,up=covered>80||vv.offsetTop>40;
+    if(up){
+      sc.style.top="max(calc(env(safe-area-inset-top,0px) + var(--ed)),"+Math.max(0,vv.offsetTop)+"px)";
+      sc.style.bottom=Math.max(0,covered)+"px";
+      if(!kbOn){const a=document.activeElement;if(a&&sc.contains(a))setTimeout(()=>{try{a.scrollIntoView({block:"center"});}catch(e){}},80);}
+    }else{sc.style.top=sc.style.bottom="";}
+    kbOn=up;
+  }
+  if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualViewport.addEventListener("scroll",fit);}
+  window.__scrollFit=fit;
+  /* Only a change of width (turning the phone) needs a rebuild. */
   function later(){
     clearTimeout(timer);
     timer=setTimeout(()=>{if(box.clientWidth!==lastW)build();},200);
